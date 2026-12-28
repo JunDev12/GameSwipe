@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum InteractionType {
+  LIKE
+  SKIP
+}
+
+model User {
+  id             Int      @id @default(autoincrement())
+  username       String   @unique @db.VarChar(50)
+  email          String   @unique @db.VarChar(255)
+  passwordHash   String   @map("password_hash") @db.VarChar(255)
+  discoveryCycle Int      @default(1) @map("discovery_cycle")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  preferences  UserPreference?
+  interactions UserGameInteraction[]
+  likedGames   LikedGame[]
+  playedGames  UserPlayedGame[]
+
+  @@map("users")
+}
+
+model UserPreference {
+  id                  Int      @id @default(autoincrement())
+  userId              Int      @unique @map("user_id")
+  preferredGenres     Json     @map("preferred_genres")
+  preferredPlatforms  Json     @map("preferred_platforms")
+  preferredGameModes  Json     @map("preferred_game_modes")
+  preferredDifficulty String   @default("No preference") @map("preferred_difficulty") @db.VarChar(50)
+  preferredPriceRange String   @default("No preference") @map("preferred_price_range") @db.VarChar(50)
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_preferences")
+}
+
+model Game {
+  id            Int       @id @default(autoincrement())
+  externalApiId String    @unique @map("external_api_id") @db.VarChar(64)
+  title         String    @db.VarChar(255)
+  description   String?   @db.Text
+  coverImage    String?   @map("cover_image") @db.VarChar(1024)
+  screenshots   Json?
+  releaseDate   DateTime? @map("release_date") @db.Date
+  genres        Json
+  platforms     Json
+  tags          Json?
+  rating        Decimal?  @db.Decimal(3, 2)
+  metacritic    Int?
+  developer     String?   @db.VarChar(255)
+  publisher     String?   @db.VarChar(255)
+  storeUrl      String?   @map("store_url") @db.VarChar(1024)
+  priceTier     String?   @map("price_tier") @db.VarChar(50)
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  interactions UserGameInteraction[]
+  likedBy      LikedGame[]
+  playedBy     UserPlayedGame[]
+
+  @@index([rating])
+  @@index([releaseDate])
+  @@map("games")
+}
+
+model UserGameInteraction {
+  id              Int             @id @default(autoincrement())
+  userId          Int             @map("user_id")
+  gameId          Int             @map("game_id")
+  interactionType InteractionType @map("interaction_type")
+  cycleNumber     Int             @default(1) @map("cycle_number")
+  createdAt       DateTime        @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@index([userId, cycleNumber, interactionType])
+  @@index([userId, gameId])
+  @@map("user_game_interactions")
+}
+
+model LikedGame {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  gameId    Int      @map("game_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, gameId])
+  @@index([userId, createdAt])
+  @@map("liked_games")
+}
+
+model UserPlayedGame {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  gameId    Int      @map("game_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, gameId])
+  @@map("user_played_games")
+}
